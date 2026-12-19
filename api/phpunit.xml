@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         colors="true"
+>
+    <testsuites>
+        <testsuite name="Unit">
+            <directory>tests/Unit</directory>
+        </testsuite>
+        <testsuite name="Feature">
+            <directory>tests/Feature</directory>
+        </testsuite>
+        <testsuite name="Concurrency">
+            <directory>tests/Concurrency</directory>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory>app</directory>
+        </include>
+    </source>
+    <php>
+        <env name="APP_ENV" value="testing"/>
+        <env name="SANCTUM_STATEFUL_DOMAINS" value="ticketkatun.com,localhost"/>
+        <env name="SESSION_DOMAIN" value=""/>
+        <env name="APP_MAINTENANCE_DRIVER" value="file"/>
+        <env name="BCRYPT_ROUNDS" value="4"/>
+        <env name="HASH_DRIVER" value="bcrypt"/>
+        <env name="TK_PEPPER" value="test-pepper-not-secret-0123456789abcdef"/>
+        <env name="TICKET_PUBLIC_BASE_URL" value="https://ticketkatun.com"/>
+        <env name="FRONTEND_URL" value="https://ticketkatun.com"/>
+        <env name="APP_URL" value="https://api.ticketkatun.com"/>
+        <env name="PAYMENT_FAKE" value="false"/>
+        <env name="TURNSTILE_ENABLED" value="false"/>
+        <env name="SMS_DRIVER" value="log"/>
+        <env name="SSLCZ_STORE_ID" value="teststore"/>
+        <env name="SSLCZ_STORE_PASSWORD" value="teststore@ssl"/>
+        <env name="BKASH_APP_KEY" value="appkey"/>
+        <env name="BKASH_APP_SECRET" value="appsecret"/>
+        <env name="BKASH_USERNAME" value="user"/>
+        <env name="BKASH_PASSWORD" value="pass"/>
+        <env name="BROADCAST_CONNECTION" value="null"/>
+        <env name="CACHE_STORE" value="array"/>
+        <env name="DB_CONNECTION" value="mysql"/>
+        <env name="DB_DATABASE" value="ticketkatun_test"/>
+        <env name="DB_HOST" value="127.0.0.1"/>
+        <env name="DB_PORT" value="3307"/>
+        <env name="DB_USERNAME" value="root"/>
+        <env name="DB_PASSWORD" value=""/>
+        <env name="DB_URL" value=""/>
+        <env name="MAIL_MAILER" value="array"/>
+        <env name="QUEUE_CONNECTION" value="null"/>
+        <env name="SESSION_DRIVER" value="array"/>
+        <env name="PULSE_ENABLED" value="false"/>
+        <env name="TELESCOPE_ENABLED" value="false"/>
+        <env name="NIGHTWATCH_ENABLED" value="false"/>
+    </php>
+</phpunit>

@@ -1,0 +1,13 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    paths:
+        - app
+    level: 6
+    tmpDir: storage/framework/phpstan
+    treatPhpDocTypesAsCertain: false
+    ignoreErrors:
+        # Eloquent array shapes / generic collections are not annotated everywhere.
+        - identifier: missingType.iterableValue
+        - identifier: missingType.generics

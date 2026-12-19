@@ -1,0 +1,42 @@
+name: Deploy
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: npm, cache-dependency-path: web/package-lock.json }
+      - name: Build Nuxt (never on the server)
+        working-directory: web
+        run: npm ci && npm run build
+        env:
+          NUXT_PUBLIC_SITE_URL: https://ticketkatun.com
+          NUXT_PUBLIC_API_BASE: https://api.ticketkatun.com
+      - name: SSH key
+        run: |
+          mkdir -p ~/.ssh && echo "${{ secrets.SSH_KEY }}" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -p "${{ secrets.SSH_PORT || 22 }}" "${{ secrets.SSH_HOST }}" >> ~/.ssh/known_hosts
+      - name: Upload API
+        run: >
+          rsync -az --delete -e "ssh -p ${{ secrets.SSH_PORT || 22 }}"
+          --exclude .env --exclude vendor --exclude storage --exclude public/storage --exclude node_modules --exclude tests
+          api/ ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:~/api/
+      - name: Upload web build
+        run: rsync -az --delete -e "ssh -p ${{ secrets.SSH_PORT || 22 }}" web/.output/ ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:~/web/.output/
+      - name: Release on server
+        run: |
+          ssh -p "${{ secrets.SSH_PORT || 22 }}" ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} '
+            cd ~/api && composer install --no-dev --optimize-autoloader --no-interaction &&
+            php artisan down --retry=30 && php artisan migrate --force &&
+            php artisan config:cache && php artisan route:cache && php artisan up &&
+            php artisan tk:doctor ; mkdir -p ~/web/tmp && touch ~/web/tmp/restart.txt'
+      # No SSH on the plan? Replace the three steps above with:
+      # - uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+      #   with: { server: ${{ secrets.FTP_HOST }}, username: ${{ secrets.FTP_USER }}, password: ${{ secrets.FTP_PASSWORD }}, local-dir: web/.output/, server-dir: web/.output/ }

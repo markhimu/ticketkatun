@@ -1,0 +1,14 @@
+Environment variables for cPanel > Setup Node.js App > (your app) > "Add Variable".
+Name = left side, Value = right side. Then click Save and Restart.
+
+NODE_ENV=production
+NUXT_PUBLIC_SITE_URL=https://{{DOMAIN}}
+NUXT_PUBLIC_API_BASE=https://{{API_DOMAIN}}
+NUXT_API_INTERNAL=https://{{API_DOMAIN}}
+NUXT_BFF_SECRET={{BFF}}
+NUXT_TRUST_IP_HEADER=cf-connecting-ip
+
+Notes
+- NUXT_TRUST_IP_HEADER: keep cf-connecting-ip if the domain is behind Cloudflare (orange cloud).
+  Without Cloudflare, delete this variable.
+- NUXT_BFF_SECRET must be exactly the same as TK_BFF_SECRET in api/.env.

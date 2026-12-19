@@ -1,0 +1,140 @@
+@import "tailwindcss";
+
+@font-face { font-family: "Hind Siliguri"; font-style: normal; font-weight: 400; font-display: swap; src: url(/fonts/hind-siliguri-bengali-400.woff2) format("woff2"); unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0, U+1CD5-1CD6, U+1CD8, U+1CE1, U+1CEA, U+1CED, U+1CF2, U+1CF5-1CF7, U+200C-200D, U+20B9, U+25CC, U+A8F1; }
+@font-face { font-family: "Hind Siliguri"; font-style: normal; font-weight: 600; font-display: swap; src: url(/fonts/hind-siliguri-bengali-600.woff2) format("woff2"); unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0, U+1CD5-1CD6, U+1CD8, U+1CE1, U+1CEA, U+1CED, U+1CF2, U+1CF5-1CF7, U+200C-200D, U+20B9, U+25CC, U+A8F1; }
+@font-face { font-family: "Hind Siliguri"; font-style: normal; font-weight: 700; font-display: swap; src: url(/fonts/hind-siliguri-bengali-700.woff2) format("woff2"); unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0, U+1CD5-1CD6, U+1CD8, U+1CE1, U+1CEA, U+1CED, U+1CF2, U+1CF5-1CF7, U+200C-200D, U+20B9, U+25CC, U+A8F1; }
+@font-face { font-family: "Hind Siliguri"; font-style: normal; font-weight: 400; font-display: swap; src: url(/fonts/hind-siliguri-latin-400.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Hind Siliguri"; font-style: normal; font-weight: 600; font-display: swap; src: url(/fonts/hind-siliguri-latin-600.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Hind Siliguri"; font-style: normal; font-weight: 700; font-display: swap; src: url(/fonts/hind-siliguri-latin-700.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
+@font-face { font-family: "Unbounded"; font-style: normal; font-weight: 500 800; font-display: swap; src: url(/fonts/unbounded-latin-var.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212, U+FEFF, U+FFFD; }
+
+/*
+ * TicketKatun design tokens, taken from the logo pack (TicketKatun_Logo_Pack, v1.0):
+ * night (Ink Black)  #141414  hero, footer, glass tint     paper  #F7F6F4  page background
+ * brand-500 (Katun Red) #EE3B24  logo, accents, large type  brand-600 #D02A14  buttons + red text (5.2:1 with white)
+ * marigold #FFB627 countdown & highlights                   verify #0A7A55  valid, verified, trust
+ * Display: Unbounded (poster-wide, Latin) → Bangla falls back to Hind Siliguri. Body: Hind Siliguri.
+ */
+@theme {
+  --font-sans: "Hind Siliguri", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Unbounded", "Hind Siliguri", ui-sans-serif, system-ui, sans-serif;
+
+  --color-night: #141414;
+  --color-night-700: #2a2a2a;
+  --color-night-900: #0a0a0a;
+  --color-paper: #f7f6f4;
+  --color-cream: #fff6ec;
+  --color-marigold: #ffb627;
+  --color-marigold-100: #fff3d6;
+  --color-verify: #0a7a55;
+  --color-verify-50: #e7f6ef;
+
+  --color-brand-50: #feeeeb;
+  --color-brand-100: #fdd8d2;
+  --color-brand-500: #ee3b24;
+  --color-brand-600: #d02a14;
+  --color-brand-700: #a8210f;
+  --color-brand-900: #4a0f06;
+
+  --color-ink: #1a1a1a;
+  --color-muted: #5e5e5e;
+  --color-line: #e7e5e2;
+  --color-surface: #f7f6f4;
+  --color-ok: #0a7a55;
+  --color-warn: #b45309;
+  --color-bad: #b91c1c;
+  --color-bad-700: #991b1b;
+  --color-bad-50: #fdeeee;
+  --color-warn-50: #fff4e5;
+
+  --radius-ticket: 1.25rem;
+  --shadow-lift: 0 1px 2px rgb(20 20 20 / 0.06), 0 8px 24px -12px rgb(20 20 20 / 0.18);
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; scroll-padding-top: 5rem; }
+  body { @apply bg-paper text-ink antialiased; font-family: var(--font-sans); line-height: 1.55; }
+  /* Focus: night ring on light surfaces (~16:1), marigold on dark ones. */
+  :focus-visible { outline: 3px solid var(--color-night); outline-offset: 2px; }
+
+  ::selection { background: var(--color-marigold); color: var(--color-night); }
+  html { scrollbar-color: rgb(20 20 20 / 0.35) transparent; accent-color: var(--color-night); }
+  input, textarea { caret-color: var(--color-brand-500); }
+  a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  input[type="search"]::-webkit-search-cancel-button { filter: grayscale(1); opacity: 0.55; cursor: pointer; }
+  .tabular, time, [role="timer"] { font-variant-numeric: tabular-nums; }
+  h1, h2, h3 { line-height: 1.2; text-wrap: balance; }
+  p, li, dd { text-wrap: pretty; }
+  .font-display { font-family: var(--font-display); letter-spacing: -0.01em; }
+  [lang="bn"] .font-display, .font-display:lang(bn) { letter-spacing: 0; }
+  /* Reduced motion: no movement or smooth scrolling, but state changes still fade and loaders still turn (slowly). */
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto !important; }
+    *, *::before, *::after { transition-property: color, background-color, border-color, outline-color, opacity !important; transition-duration: 120ms !important; }
+    .animate-pulse { animation: none !important; }
+    .animate-spin { animation-duration: 1.6s !important; }
+  }
+}
+
+@layer components {
+  .container-page { @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8; }
+  .prose-tk { @apply text-[16px] leading-7 text-ink; }
+  .prose-tk h2 { @apply mt-6 mb-2 text-xl font-semibold; }
+  .prose-tk h3 { @apply mt-4 mb-1 text-lg font-semibold; }
+  .prose-tk p { @apply my-3; }
+  .prose-tk ul { @apply my-3 list-disc pl-6; }
+  .prose-tk ol { @apply my-3 list-decimal pl-6; }
+  .prose-tk a { @apply text-brand-600 underline; }
+  .field-label { @apply mb-1 block text-sm font-semibold text-ink; }
+  .field-input { @apply block w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-[15px] text-ink placeholder:text-muted focus:border-night focus:outline-none focus:ring-4 focus:ring-night/10 disabled:bg-surface; }
+  .tbl { @apply w-full text-left text-sm; }
+  /* relative: keeps sr-only header text inside the table's scroll box (it widened whole pages on phones). */
+  .tbl th { @apply relative border-b border-line px-3 py-2 font-semibold whitespace-nowrap text-muted; }
+  .tbl td { @apply border-b border-line px-3 py-2 align-top; }
+  .card { @apply rounded-2xl border border-line bg-white; box-shadow: var(--shadow-lift); }
+
+  /* Frosted glass, only on dark/photo backgrounds: header over hero, ticket panel, search, mobile buy bar. */
+  .glass {
+    background: rgb(20 20 20 / 0.55);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    backdrop-filter: blur(18px) saturate(140%);
+    border: 1px solid rgb(255 255 255 / 0.14);
+  }
+  .glass-light {
+    background: rgb(255 255 255 / 0.78);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
+    backdrop-filter: blur(16px) saturate(160%);
+    border: 1px solid rgb(255 255 255 / 0.6);
+  }
+
+  /* Ticket silhouette: round notches cut into both long edges at --notch-y. */
+  .ticket-shape {
+    --notch: 14px;
+    --notch-y: 62%;
+    -webkit-mask: radial-gradient(circle var(--notch) at 0 var(--notch-y), #0000 98%, #000) left / 51% 100% no-repeat,
+                  radial-gradient(circle var(--notch) at 100% var(--notch-y), #0000 98%, #000) right / 51% 100% no-repeat;
+    mask: radial-gradient(circle var(--notch) at 0 var(--notch-y), #0000 98%, #000) left / 51% 100% no-repeat,
+          radial-gradient(circle var(--notch) at 100% var(--notch-y), #0000 98%, #000) right / 51% 100% no-repeat;
+  }
+  .ticket-shape-x {
+    --notch: 12px;
+    --notch-x: 68%;
+    -webkit-mask: radial-gradient(circle var(--notch) at var(--notch-x) 0, #0000 98%, #000) top / 100% 51% no-repeat,
+                  radial-gradient(circle var(--notch) at var(--notch-x) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+    mask: radial-gradient(circle var(--notch) at var(--notch-x) 0, #0000 98%, #000) top / 100% 51% no-repeat,
+          radial-gradient(circle var(--notch) at var(--notch-x) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+  }
+  .perforation-y { background-image: linear-gradient(to bottom, currentColor 50%, transparent 0); background-size: 2px 10px; background-repeat: repeat-y; width: 2px; }
+  .perforation-x { background-image: linear-gradient(to right, currentColor 50%, transparent 0); background-size: 10px 2px; background-repeat: repeat-x; height: 2px; }
+
+  .tabular { font-variant-numeric: tabular-nums; }
+  .scroll-rail { @apply flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2; scrollbar-width: none; }
+  .scroll-rail::-webkit-scrollbar { display: none; }
+  .scroll-rail > * { @apply snap-start; }
+}
+
+/* Marigold focus ring inside dark surfaces, back to night inside any light panel nested in them. */
+@scope (.bg-night, .bg-night-900, .bg-black, [data-surface="dark"]) to (.bg-white, .bg-paper, .bg-surface, [data-surface="light"]) {
+  :focus-visible { outline-color: var(--color-marigold); }
+}

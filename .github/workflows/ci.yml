@@ -1,0 +1,113 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: ticketkatun_test
+        ports: ['3307:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1" --health-interval=5s --health-timeout=5s --health-retries=20
+          --max_connections=800
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: sodium, gd, mbstring, intl, bcmath, zip, pdo_mysql, openssl, fileinfo, curl
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist
+      - run: cp .env.example .env && php artisan key:generate
+      - name: Pint
+        run: vendor/bin/pint --test
+      - name: Larastan (level 6)
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=2G
+      - name: Pest (unit + feature)
+        run: vendor/bin/pest --testsuite=Unit,Feature
+      - name: Pest (concurrency, real MySQL + parallel processes)
+        run: vendor/bin/pest --testsuite=Concurrency
+      - name: API docs are up to date
+        run: php artisan tk:api-docs && git diff --exit-code ../docs/API.md
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: Vitest
+        run: npx vitest run
+      - name: Build
+        run: npm run build
+        env:
+          NUXT_PUBLIC_SITE_URL: https://ticketkatun.com
+          NUXT_PUBLIC_API_BASE: https://api.ticketkatun.com
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-output
+          path: web/.output
+          include-hidden-files: true
+
+  e2e:
+    needs: [api, web]
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: ticketkatun
+        ports: ['3306:3306']
+        options: --health-cmd="mysqladmin ping -h 127.0.0.1" --health-interval=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.3', extensions: 'sodium, gd, mbstring, intl, bcmath, zip, pdo_mysql' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Start API with demo data
+        working-directory: api
+        run: |
+          composer install --no-interaction --prefer-dist
+          cp .env.example .env
+          sed -i 's/^DB_PORT=.*/DB_PORT=3306/; s/^E2E_HELPERS=.*/E2E_HELPERS=true/' .env
+          php artisan key:generate
+          SECRET=$(php artisan tk:keys:generate | grep '^TICKET_SIGNING_SECRET=' | cut -d= -f2-)
+          sed -i "s#^TICKET_SIGNING_SECRET=.*#TICKET_SIGNING_SECRET=$SECRET#; s#^TK_PEPPER=.*#TK_PEPPER=$(openssl rand -base64 32)#" .env
+          php artisan migrate:fresh --seed --force
+          php artisan queue:work --stop-when-empty
+          PHP_CLI_SERVER_WORKERS=4 php artisan serve --port=8000 &
+      - name: Start web
+        working-directory: web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run build
+          PORT=3001 NUXT_PUBLIC_API_BASE=http://localhost:8000 NUXT_PUBLIC_SITE_URL=http://localhost:3001 node .output/server/index.mjs &
+          npx wait-on http://localhost:3001 http://localhost:8000/up
+      - name: Playwright
+        working-directory: web
+        run: npx playwright test
+        env: { CI: '1' }
+      - name: Lighthouse CI (home, category, event)
+        working-directory: web
+        run: npx @lhci/cli@0.14.x autorun

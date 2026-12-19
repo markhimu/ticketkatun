@@ -1,0 +1,34 @@
+# local toolchain (portable PHP/MySQL) and logs
+.tools/
+.playwright-mcp/
+# api
+api/vendor/
+api/.env
+api/storage/*.key
+api/storage/framework/phpstan/
+api/.phpunit.result.cache
+# web
+web/node_modules/
+web/.nuxt/
+web/.output/
+web/.env
+web/test-results/
+web/playwright-report/
+.lighthouseci/
+# build outputs
+web/.output-cloudflare/
+web/.output-release/
+web/.output-release-cloudflare/
+web/.wrangler/
+web/.impeccable/
+# release packages: contain secrets (.env, FIRST-LOGIN.txt, database) - never commit
+release/
+release.zip
+*.sql
+TicketKatun_Logo_Pack.zip
+# any real env file (examples are fine)
+.env
+.env.*
+!.env.example
+!.env.*.example
+.dev.vars

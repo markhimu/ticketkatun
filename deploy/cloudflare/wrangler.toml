@@ -1,0 +1,25 @@
+# TicketKatun website on Cloudflare Workers. Deploy by double-clicking DEPLOY.cmd.
+name = "ticketkatun-web"
+main = ".output-cloudflare/server/index.mjs"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+# The site answers on ticketkatun.com (Cloudflare creates the DNS record itself).
+routes = [
+  { pattern = "ticketkatun.com", custom_domain = true }
+]
+
+[assets]
+directory = ".output-cloudflare/public"
+binding = "ASSETS"
+
+[observability]
+enabled = true
+
+# Plain settings. The one secret (NUXT_BFF_SECRET) is added by DEPLOY.cmd.
+[vars]
+NUXT_API_INTERNAL = "https://api.ticketkatun.com"
+NUXT_PUBLIC_API_BASE = "https://api.ticketkatun.com"
+NUXT_PUBLIC_SITE_URL = "https://ticketkatun.com"
+NUXT_TRUST_IP_HEADER = "cf-connecting-ip"
