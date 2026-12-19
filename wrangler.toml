@@ -1,0 +1,30 @@
+# TicketKatun website on Cloudflare Workers (the API stays on cPanel).
+# Cloudflare Workers Builds: leave "Root directory" empty and "Build command" empty;
+# deploy command "npx wrangler deploy". Wrangler runs the build below, then uploads.
+# One secret must exist on the Worker: NUXT_BFF_SECRET (same value as TK_BFF_SECRET in the API .env).
+name = "ticketkatun-web"
+main = "web/.output-cloudflare/server/index.mjs"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+routes = [
+  { pattern = "ticketkatun.com", custom_domain = true }
+]
+
+[build]
+cwd = "web"
+command = "npm ci --no-audit --no-fund && npm run build:cloudflare"
+
+[assets]
+directory = "web/.output-cloudflare/public"
+binding = "ASSETS"
+
+[observability]
+enabled = true
+
+[vars]
+NUXT_API_INTERNAL = "https://api.ticketkatun.com"
+NUXT_PUBLIC_API_BASE = "https://api.ticketkatun.com"
+NUXT_PUBLIC_SITE_URL = "https://ticketkatun.com"
+NUXT_TRUST_IP_HEADER = "cf-connecting-ip"
