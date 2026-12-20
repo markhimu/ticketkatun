@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Crypt;
 use Throwable;
 
 /**
- * Admin-editable integration credentials (SMTP, SSLCommerz, bKash, BulkSMSBD, Google sign-in).
+ * Admin-editable integration credentials (SMTP, bKash, BulkSMSBD, Google sign-in).
  *
  * Stored in `settings` under "int.<key>". Secret fields are encrypted with APP_KEY and are never
  * returned to any client: the admin API only reports whether they are set plus the last 4 chars.
@@ -27,12 +27,7 @@ final class Integrations
         'mail_password' => ['mail', 'secret', 'mail.mailers.smtp.password', 'SMTP password'],
         'mail_from_address' => ['mail', 'string', 'mail.from.address', 'From address'],
         'mail_from_name' => ['mail', 'string', 'mail.from.name', 'From name'],
-        // SSLCommerz
-        'sslcz_enabled' => ['sslcommerz', 'bool', null, 'Accept cards & mobile banking via SSLCommerz'],
-        'sslcz_sandbox' => ['sslcommerz', 'bool', 'ticketkatun.payments.sslcommerz.sandbox', 'Sandbox mode'],
-        'sslcz_store_id' => ['sslcommerz', 'string', 'ticketkatun.payments.sslcommerz.store_id', 'Store ID'],
-        'sslcz_store_password' => ['sslcommerz', 'secret', 'ticketkatun.payments.sslcommerz.store_password', 'Store password'],
-        // bKash tokenized checkout
+        // bKash Checkout (popup)
         'bkash_enabled' => ['bkash', 'bool', null, 'Accept bKash'],
         'bkash_sandbox' => ['bkash', 'bool', 'ticketkatun.payments.bkash.sandbox', 'Sandbox mode'],
         'bkash_app_key' => ['bkash', 'string', 'ticketkatun.payments.bkash.app_key', 'App key'],
@@ -53,7 +48,7 @@ final class Integrations
 
     public const DEFAULTS = [
         'mail_enabled' => false, 'mail_port' => 587, 'mail_encryption' => 'tls', 'mail_from_name' => 'TicketKatun',
-        'sslcz_enabled' => true, 'sslcz_sandbox' => true, 'bkash_enabled' => true, 'bkash_sandbox' => true,
+        'bkash_enabled' => true, 'bkash_sandbox' => true,
         'sms_driver' => null, 'bulksmsbd_base_url' => 'http://bulksmsbd.net/api/smsapi',
         'google_login_enabled' => false, 'email_otp_enabled' => true, 'sms_otp_enabled' => true,
     ];
@@ -192,13 +187,6 @@ final class Integrations
                 'mail.mailers.smtp.scheme' => $enc === 'ssl' ? 'smtps' : 'smtp',
             ]);
         }
-        $sandbox = (bool) config('ticketkatun.payments.sslcommerz.sandbox');
-        config(['ticketkatun.payments.sslcommerz.base_url' => $sandbox ? 'https://sandbox.sslcommerz.com' : 'https://securepay.sslcommerz.com']);
-        if (array_key_exists('bkash_sandbox', $values) && ! config('ticketkatun.payments.bkash.base_url_override')) {
-            config(['ticketkatun.payments.bkash.base_url' => $values['bkash_sandbox']
-                ? 'https://tokenized.sandbox.bka.sh/v1.2.0-beta'
-                : 'https://tokenized.pay.bka.sh/v1.2.0-beta']);
-        }
     }
 
     /** Gateways a buyer may choose right now. */
@@ -210,9 +198,6 @@ final class Integrations
         $out = [];
         if (self::enabled('bkash_enabled') && $ready('bkash', ['app_key', 'app_secret', 'username', 'password'])) {
             $out[] = 'bkash';
-        }
-        if (self::enabled('sslcz_enabled') && $ready('sslcommerz', ['store_id', 'store_password'])) {
-            $out[] = 'sslcommerz';
         }
 
         return $out;

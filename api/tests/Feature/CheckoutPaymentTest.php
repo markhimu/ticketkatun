@@ -16,7 +16,7 @@ beforeEach(function () {
     CommissionRule::create(['scope' => 'global', 'applies_to' => 'online', 'type' => 'percent', 'value' => 500, 'payer' => 'buyer']);
 });
 
-function reserve($test, int $qty = 2, string $phone = '01712345678', string $gateway = 'sslcommerz')
+function reserve($test, int $qty = 2, string $phone = '01712345678', string $gateway = 'bkash')
 {
     return $test->postJson('/api/v1/checkout/reserve', [
         'event_id' => $test->event->id, 'items' => [['ticket_type_id' => $test->type->id, 'quantity' => $qty]],
@@ -24,31 +24,58 @@ function reserve($test, int $qty = 2, string $phone = '01712345678', string $gat
     ]);
 }
 
-/** Recorded-shape SSLCommerz responses; $override changes the Validation API answer. */
-function fakeSsl(array $override = [])
+/**
+ * Recorded-shape bKash Checkout (v1.2.0-beta) answers. $query changes what bKash reports for the payment
+ * (Execute and Query); $execute replaces the Execute answer entirely (e.g. an error).
+ */
+function fakeBkash(array $query = [], array $create = [], ?array $execute = null)
 {
+    $state = function (string $paymentId) use ($query) {
+        $p = Payment::query()->where('val_id', $paymentId)->first();
+
+        return array_merge([
+            'paymentID' => $paymentId, 'transactionStatus' => 'Completed', 'trxID' => 'TRX9',
+            'amount' => number_format(($p?->amount_paisa ?? 0) / 100, 2, '.', ''), 'currency' => 'BDT',
+            'intent' => 'sale', 'merchantInvoiceNumber' => $p?->tran_id,
+        ], $query);
+    };
     Http::fake([
-        '*/gwprocess/v4/api.php' => Http::response(['status' => 'SUCCESS', 'GatewayPageURL' => 'https://sandbox.sslcommerz.com/pay/xyz', 'sessionkey' => 'abc']),
-        '*/validationserverAPI.php*' => function ($request) use ($override) {
-            $payment = Payment::query()->latest('id')->first();
-            $taka = number_format($payment->amount_paisa / 100, 2, '.', '');
+        '*/checkout/token/grant' => Http::response(['token_type' => 'Bearer', 'id_token' => 'IDT', 'refresh_token' => 'RT', 'expires_in' => 3600]),
+        '*/checkout/payment/create' => function () use ($create) {
+            $p = Payment::query()->latest('id')->first();
 
             return Http::response(array_merge([
-                'status' => 'VALID', 'tran_id' => $payment->tran_id, 'val_id' => $request['val_id'], 'amount' => $taka,
-                'store_amount' => number_format($payment->amount_paisa / 100 * 0.975, 2, '.', ''), 'currency' => 'BDT', 'currency_type' => 'BDT',
-                'currency_amount' => $taka, 'bank_tran_id' => 'BANK123', 'risk_level' => '0',
-            ], $override));
+                'paymentID' => 'CH0011PAY'.$p->id.'T'.$p->tran_id[-1], 'createTime' => '2026-12-20T18:00:00:000 GMT+0600', 'orgName' => 'Test',
+                'transactionStatus' => 'Initiated', 'amount' => number_format($p->amount_paisa / 100, 2, '.', ''), 'currency' => 'BDT',
+                'intent' => 'sale', 'merchantInvoiceNumber' => $p->tran_id,
+            ], $create));
         },
-        '*/merchantTransIDvalidationAPI.php*' => Http::response(['APIConnect' => 'DONE', 'status' => 'success', 'refund_ref_id' => 'RF-1']),
+        '*/checkout/payment/execute/*' => fn ($request) => Http::response($execute ?? $state(basename($request->url()))),
+        '*/checkout/payment/query/*' => fn ($request) => Http::response($state(basename($request->url()))),
+        '*/checkout/payment/refund' => Http::response(['transactionStatus' => 'Completed', 'refundTrxID' => 'RF-1', 'originalTrxID' => 'TRX9']),
     ]);
 }
 
-function startPayment($test, $reserveResponse, string $gateway = 'sslcommerz'): Payment
+/** Starts payment for a reserved order; returns the Payment and the signed bKash page URL. */
+function startPayment($test, $reserveResponse): array
 {
-    $test->withHeader('X-Order-Token', $reserveResponse->json('data.access_token'))
-        ->postJson('/api/v1/checkout/orders/'.$reserveResponse->json('data.code').'/pay', ['gateway' => $gateway])->assertOk();
+    $url = $test->withHeader('X-Order-Token', $reserveResponse->json('data.access_token'))
+        ->postJson('/api/v1/checkout/orders/'.$reserveResponse->json('data.code').'/pay', ['gateway' => 'bkash'])->assertOk()->json('redirect_url');
 
-    return Payment::query()->latest('id')->first();
+    return [Payment::query()->latest('id')->first(), $url];
+}
+
+function bkashUrl(Payment $payment, string $action, int $minutes = 15): string
+{
+    return URL::temporarySignedRoute('checkout.bkash.'.$action, now()->addMinutes($minutes), ['payment' => $payment->id]);
+}
+
+/** Create (as checkout.js does) then execute; returns the execute response. */
+function payWithBkash($test, Payment $payment)
+{
+    $id = $test->postJson(bkashUrl($payment, 'create'))->assertOk()->json('paymentID');
+
+    return $test->postJson(bkashUrl($payment, 'execute'), ['paymentID' => $id]);
 }
 
 it('quotes with server-side fees and never trusts client totals', function () {
@@ -56,26 +83,37 @@ it('quotes with server-side fees and never trusts client totals', function () {
         ->assertOk()->assertJsonPath('data.subtotal_paisa', 300000)->assertJsonPath('data.buyer_fee_paisa', 15000)->assertJsonPath('data.total_paisa', 315000);
 });
 
-it('reserves with SKIP LOCKED, issues after SSLCommerz validation, and is idempotent', function () {
-    fakeSsl();
+it('reserves with SKIP LOCKED, issues after bKash execute + query, and is idempotent', function () {
+    fakeBkash();
     $r = reserve($this)->assertCreated()->assertJsonPath('data.status', 'pending')->assertJsonPath('data.total.paisa', 315000);
     $code = $r->json('data.code');
     $access = $r->json('data.access_token');
     expect(Ticket::query()->where('status', 'reserved')->count())->toBe(2);
 
-    $payment = startPayment($this, $r);
+    [$payment, $pageUrl] = startPayment($this, $r);
+    expect($pageUrl)->toContain('/api/v1/checkout/pay/bkash/'.$payment->id)->toContain('signature=');
 
-    // Success redirect → validated with the API → issued.
-    $this->post('/api/v1/checkout/pay/sslcommerz/return/success', ['tran_id' => $payment->tran_id, 'val_id' => 'VAL1', 'status' => 'VALID'])->assertRedirect();
+    // Our payment page: loads bKash's script under a nonce-based CSP.
+    $page = $this->get($pageUrl)->assertOk()->assertSee($code)->assertSee('bKash-checkout-sandbox.js', false);
+    expect($page->headers->get('Content-Security-Policy'))->toContain("script-src 'nonce-")->toContain("frame-ancestors 'none'");
+
+    // checkout.js createRequest → our server → bKash, with the order total (not anything the browser sends).
+    $created = $this->postJson(bkashUrl($payment, 'create'), ['amount' => '1.00'])->assertOk()->assertJsonPath('amount', '3150.00');
+    Http::assertSent(fn ($req) => str_ends_with($req->url(), '/checkout/payment/create') && $req['amount'] === '3150.00' && $req['merchantInvoiceNumber'] === $payment->tran_id);
+
+    $this->postJson(bkashUrl($payment, 'execute'), ['paymentID' => $created->json('paymentID')])
+        ->assertOk()->assertJsonPath('paid', true)->assertJsonPath('status', 'paid');
     $order = Order::query()->where('code', $code)->first();
     expect($order->status->value)->toBe('paid')->and((int) $order->gateway_fee_paisa)->toBeGreaterThan(0)
+        ->and($payment->fresh()->gateway_txn_id)->toBe('TRX9')
         ->and(Ticket::query()->where('order_id', $order->id)->where('status', 'active')->count())->toBe(2)
         ->and(Ticket::query()->where('order_id', $order->id)->first()->holder_phone_masked)->toBe('017*****678');
 
-    // IPN for the same val_id is a no-op (idempotent).
+    // A replayed execute is a no-op: bKash is not called again and nothing is issued twice.
     $paid = $order->paid_at;
-    app(PaymentService::class)->handle($payment->fresh(), ['val_id' => 'VAL1'], 'ipn');
+    $this->postJson(bkashUrl($payment, 'execute'), ['paymentID' => $created->json('paymentID')])->assertOk()->assertJsonPath('paid', true);
     expect($order->fresh()->paid_at->eq($paid))->toBeTrue();
+    Http::assertSentCount(3); // grant, create, execute (Completed, so no query needed)
 
     // Order + tickets visible to the holder only with the access token.
     $this->withoutHeader('X-Order-Token');
@@ -83,60 +121,141 @@ it('reserves with SKIP LOCKED, issues after SSLCommerz validation, and is idempo
     $this->withHeader('X-Order-Token', $access)->getJson("/api/v1/checkout/orders/{$code}/tickets")->assertOk()->assertJsonCount(2, 'tickets');
 });
 
-it('does not issue on a redirect whose validation fails, or on amount mismatch', function (array $override, string $expected) {
-    fakeSsl($override);
+it('does not issue when bKash does not confirm, or the amount, currency or invoice differ', function (array $query, string $expected) {
+    fakeBkash($query);
     $r = reserve($this);
-    $payment = startPayment($this, $r);
-    $this->post('/api/v1/checkout/pay/sslcommerz/return/success', ['tran_id' => $payment->tran_id, 'val_id' => 'VALX', 'amount' => '3150.00']);
+    [$payment] = startPayment($this, $r);
+    payWithBkash($this, $payment)->assertOk()->assertJsonPath('paid', false);
     $order = Order::query()->where('code', $r->json('data.code'))->first();
     expect($order->status->value)->toBe($expected)
         ->and(Ticket::query()->where('order_id', $order->id)->where('status', 'active')->count())->toBe(0);
 })->with([
-    'invalid' => [['status' => 'INVALID_TRANSACTION'], 'pending'],
-    'amount tampered' => [['amount' => '1.00', 'currency_amount' => '1.00'], 'needs_review'],
-    'wrong currency' => [['currency_type' => 'USD', 'currency' => 'USD'], 'needs_review'],
-    'risk held' => [['risk_level' => '1'], 'needs_review'],
+    'not completed' => [['transactionStatus' => 'Initiated'], 'pending'],
+    'amount tampered' => [['amount' => '1.00'], 'needs_review'],
+    'wrong currency' => [['currency' => 'USD'], 'needs_review'],
+    'other invoice' => [['merchantInvoiceNumber' => 'TK-OTHER-1'], 'needs_review'],
 ]);
 
-it('rejects a spoofed IPN without a valid hash', function () {
-    fakeSsl();
-    $payment = startPayment($this, reserve($this));
-    $this->post('/api/v1/webhooks/sslcommerz/ipn', ['tran_id' => $payment->tran_id, 'val_id' => 'X', 'status' => 'VALID', 'verify_sign' => 'bad', 'verify_key' => 'status,tran_id,val_id'])->assertStatus(400);
-    expect(Order::query()->first()->status->value)->toBe('pending');
-    Http::assertNotSent(fn ($req) => str_contains($req->url(), 'validationserverAPI'));
+it('falls back to Query Payment when Execute does not answer Completed', function () {
+    fakeBkash([], [], ['errorCode' => '2056', 'errorMessage' => 'Invalid Payment State']);
+    [$payment] = startPayment($this, reserve($this));
+    payWithBkash($this, $payment)->assertOk()->assertJsonPath('paid', true);
+    Http::assertSent(fn ($req) => str_contains($req->url(), '/checkout/payment/query/') && $req->hasHeader('Content-Type', 'application/json'));
 });
 
-it('accepts an IPN with a valid hash but still validates via the API', function () {
-    fakeSsl();
-    $payment = startPayment($this, reserve($this));
-    $post = ['tran_id' => $payment->tran_id, 'val_id' => 'IPN1', 'status' => 'VALID', 'amount' => '3150.00', 'verify_key' => 'amount,status,tran_id,val_id'];
-    $data = ['amount' => '3150.00', 'status' => 'VALID', 'tran_id' => $payment->tran_id, 'val_id' => 'IPN1', 'store_passwd' => md5('teststore@ssl')];
-    ksort($data);
-    $post['verify_sign'] = md5(urldecode(http_build_query($data)));
-    $this->post('/api/v1/webhooks/sslcommerz/ipn', $post)->assertOk();
-    expect(Order::query()->first()->status->value)->toBe('paid');
-    Http::assertSent(fn ($req) => str_contains($req->url(), 'validationserverAPI'));
-});
-
-it('runs the bKash create → execute → query flow and handles paymentID replay', function () {
+it('lets a payment that bKash confirmed late be checked again and issued once', function () {
+    $confirmed = false;
     Http::fake([
-        '*/token/grant' => Http::response(['id_token' => 'IDT', 'expires_in' => 3600]),
-        '*/checkout/create' => Http::response(['paymentID' => 'PAY123', 'bkashURL' => 'https://sandbox.bka.sh/pay']),
-        '*/checkout/execute' => Http::response(['transactionStatus' => 'Completed', 'trxID' => 'TRX9']),
-        '*/payment/status' => function () {
-            $p = Payment::query()->latest('id')->first();
-
-            return Http::response(['transactionStatus' => 'Completed', 'amount' => number_format($p->amount_paisa / 100, 2, '.', ''), 'currency' => 'BDT', 'merchantInvoiceNumber' => $p->tran_id, 'trxID' => 'TRX9']);
+        '*/checkout/token/grant' => Http::response(['id_token' => 'IDT']),
+        '*/checkout/payment/create' => fn () => Http::response(['paymentID' => 'CH0011LATE01', 'amount' => '3150.00', 'merchantInvoiceNumber' => Payment::query()->latest('id')->value('tran_id')]),
+        '*/checkout/payment/execute/*' => Http::response(['errorCode' => '9999', 'errorMessage' => 'System is undergoing maintenance']),
+        '*/checkout/payment/query/*' => function () use (&$confirmed) {
+            return $confirmed
+                ? Http::response(['paymentID' => 'CH0011LATE01', 'transactionStatus' => 'Completed', 'trxID' => 'TRXL', 'amount' => '3150.00', 'currency' => 'BDT', 'merchantInvoiceNumber' => Payment::query()->latest('id')->value('tran_id')])
+                : Http::response(['errorCode' => '2033', 'errorMessage' => 'Transaction Not Found']);
         },
     ]);
-    $r = reserve($this, 1, '01712345678', 'bkash');
-    $this->withHeader('X-Order-Token', $r->json('data.access_token'))->postJson("/api/v1/checkout/orders/{$r->json('data.code')}/pay", ['gateway' => 'bkash'])
-        ->assertJsonPath('redirect_url', 'https://sandbox.bka.sh/pay');
-    $this->get('/api/v1/checkout/pay/bkash/callback?paymentID=PAY123&status=success')->assertRedirect();
-    $this->get('/api/v1/checkout/pay/bkash/callback?paymentID=PAY123&status=success')->assertRedirect();
-    expect(Order::query()->first()->status->value)->toBe('paid')
-        ->and(Ticket::query()->where('status', 'active')->where('channel', 'online')->count())->toBe(1);
-    Http::assertSentCount(4); // grant, create, execute, query — the replayed callback stops at idempotency
+    [$payment] = startPayment($this, reserve($this));
+    payWithBkash($this, $payment)->assertJsonPath('paid', false);
+    expect(Order::query()->first()->status->value)->toBe('pending');
+
+    $confirmed = true;
+    $this->postJson(bkashUrl($payment, 'execute'), ['paymentID' => 'CH0011LATE01'])->assertJsonPath('paid', true);
+    $this->postJson(bkashUrl($payment, 'execute'), ['paymentID' => 'CH0011LATE01'])->assertJsonPath('paid', true);
+    expect(Ticket::query()->where('status', 'active')->where('channel', 'online')->count())->toBe(2)
+        ->and(Payment::query()->first()->gateway_txn_id)->toBe('TRXL');
+});
+
+it('accepts bKash payment calls only through valid, unexpired signed links', function () {
+    fakeBkash();
+    [$payment, $pageUrl] = startPayment($this, reserve($this));
+
+    $this->get('/api/v1/checkout/pay/bkash/'.$payment->id)->assertStatus(403);
+    $this->get($pageUrl.'x')->assertStatus(403);
+    $this->postJson('/api/v1/checkout/pay/bkash/'.$payment->id.'/create')->assertStatus(403);
+    $this->postJson(bkashUrl($payment, 'create').'0')->assertStatus(403);
+    $this->postJson(bkashUrl($payment, 'execute', -1), ['paymentID' => 'CH0011ABCDEFGH'])->assertStatus(403);
+    // A link for one payment cannot be used for another buyer's payment.
+    [$stranger] = startPayment($this, reserve($this, 1, '01812345678'));
+    $other = str_replace('/bkash/'.$payment->id.'/', '/bkash/'.$stranger->id.'/', bkashUrl($payment, 'create'));
+    $this->postJson($other)->assertStatus(403);
+
+    expect(Order::query()->where('status', 'pending')->count())->toBe(2);
+    Http::assertNotSent(fn ($req) => str_contains($req->url(), '/checkout/payment/'));
+});
+
+it('ignores a paymentID that this payment did not create', function () {
+    fakeBkash();
+    [$payment] = startPayment($this, reserve($this));
+    $this->postJson(bkashUrl($payment, 'create'))->assertOk();
+    $this->postJson(bkashUrl($payment, 'execute'), ['paymentID' => 'CH0011SOMEONEELSE'])->assertOk()->assertJsonPath('paid', false);
+    $this->postJson(bkashUrl($payment, 'execute'), ['paymentID' => '../../token/grant'])->assertStatus(422);
+    expect(Order::query()->first()->status->value)->toBe('pending');
+    Http::assertNotSent(fn ($req) => str_contains($req->url(), '/checkout/payment/execute/'));
+});
+
+it('refuses to create a bKash payment for an old attempt or after the hold ends', function () {
+    fakeBkash();
+    $r = reserve($this);
+    [$first] = startPayment($this, $r);
+    [$second] = startPayment($this, $r);
+    $this->assertError($this->postJson(bkashUrl($first, 'create')), 409, 'ORDER_NOT_PAYABLE');
+    $this->postJson(bkashUrl($second, 'create'))->assertOk();
+
+    $this->travel(11)->minutes();
+    $this->assertError($this->postJson(bkashUrl($second, 'create')), 409, 'ORDER_NOT_PAYABLE');
+});
+
+it('rejects a create answer from bKash that does not match the order', function () {
+    fakeBkash([], ['amount' => '1.00']);
+    [$payment] = startPayment($this, reserve($this));
+    $this->assertError($this->postJson(bkashUrl($payment, 'create')), 502, 'GATEWAY_UNAVAILABLE');
+    expect($payment->fresh()->val_id)->toBeNull();
+});
+
+it('keeps the hold after a failed attempt so the buyer can retry, and releases it on cancel', function () {
+    fakeBkash(['transactionStatus' => 'Failed']);
+    $r = reserve($this);
+    [$payment] = startPayment($this, $r);
+    payWithBkash($this, $payment)->assertJsonPath('paid', false);
+    expect(Order::query()->first()->status->value)->toBe('pending')
+        ->and(Ticket::query()->where('status', 'reserved')->count())->toBe(2);
+
+    // Retry on the same page creates a new bKash payment.
+    $this->postJson(bkashUrl($payment, 'create'))->assertOk();
+
+    $this->post(bkashUrl($payment, 'cancel'))->assertRedirect();
+    expect(Order::query()->first()->status->value)->toBe('cancelled')
+        ->and(Ticket::query()->where('status', 'reserved')->count())->toBe(0);
+});
+
+it('reports bKash as unavailable when its credentials are rejected', function () {
+    Http::fake(['*/checkout/token/grant' => Http::response(['statusCode' => '9999', 'statusMessage' => 'Invalid or unrecognized access credentials'])]);
+    $r = reserve($this);
+    $this->assertError($this->withHeader('X-Order-Token', $r->json('data.access_token'))
+        ->postJson('/api/v1/checkout/orders/'.$r->json('data.code').'/pay', ['gateway' => 'bkash']), 502, 'GATEWAY_UNAVAILABLE');
+});
+
+it('renews an expired bKash token once', function () {
+    $grants = 0;
+    Http::fake([
+        '*/checkout/token/grant' => function () use (&$grants) {
+            $grants++;
+
+            return Http::response(['id_token' => 'IDT'.$grants]);
+        },
+        '*/checkout/payment/create' => fn ($req) => $req->header('Authorization')[0] === 'IDT1'
+            ? Http::response(['message' => 'The incoming token has expired'], 401)
+            : Http::response(['paymentID' => 'CH0011RENEWED', 'amount' => '3150.00', 'merchantInvoiceNumber' => Payment::query()->latest('id')->value('tran_id')]),
+    ]);
+    [$payment] = startPayment($this, reserve($this));
+    $this->postJson(bkashUrl($payment, 'create'))->assertOk()->assertJsonPath('paymentID', 'CH0011RENEWED');
+    expect($grants)->toBe(2);
+});
+
+it('no longer offers SSLCommerz', function () {
+    reserve($this, 1, '01712345678', 'sslcommerz')->assertStatus(422);
+    $this->post('/api/v1/webhooks/sslcommerz/ipn', ['tran_id' => 'x'])->assertNotFound();
 });
 
 it('expires unpaid reservations and returns tickets to the pool', function () {
@@ -148,26 +267,30 @@ it('expires unpaid reservations and returns tickets to the pool', function () {
 });
 
 it('refunds a late payment when the tickets are gone', function () {
-    fakeSsl();
+    fakeBkash();
     $r = reserve($this, 2);
-    $payment = startPayment($this, $r);
+    [$payment] = startPayment($this, $r);
+    $paymentId = $this->postJson(bkashUrl($payment, 'create'))->json('paymentID');
     $this->travel(11)->minutes();
     $this->artisan('tk:expire-reservations');
     // Everything sold out meanwhile.
     Ticket::query()->where('channel', 'online')->where('status', 'available')->update(['status' => 'void']);
 
-    app(PaymentService::class)->handle($payment, ['val_id' => 'LATE1'], 'ipn');
+    // The buyer finished in the bKash popup after the hold ended.
+    app(PaymentService::class)->handle($payment->fresh(), ['paymentID' => $paymentId], 'bkash_execute');
     $order = Order::query()->where('code', $r->json('data.code'))->first();
-    expect($order->status->value)->toBe('refunded')->and($order->refunds()->count())->toBe(1);
+    expect($order->status->value)->toBe('refunded')->and($order->refunds()->first()->gateway_refund_ref)->toBe('RF-1');
+    Http::assertSent(fn ($req) => str_ends_with($req->url(), '/checkout/payment/refund') && $req['trxID'] === 'TRX9' && $req['amount'] === '3150.00');
 });
 
 it('re-reserves on late payment when tickets are still available', function () {
-    fakeSsl();
+    fakeBkash();
     $r = reserve($this, 2);
-    $payment = startPayment($this, $r);
+    [$payment] = startPayment($this, $r);
+    $paymentId = $this->postJson(bkashUrl($payment, 'create'))->json('paymentID');
     $this->travel(11)->minutes();
     $this->artisan('tk:expire-reservations');
-    app(PaymentService::class)->handle($payment, ['val_id' => 'LATE2'], 'ipn');
+    app(PaymentService::class)->handle($payment->fresh(), ['paymentID' => $paymentId], 'bkash_execute');
     $order = Order::query()->where('code', $r->json('data.code'))->first();
     expect($order->status->value)->toBe('paid')->and(Ticket::query()->where('order_id', $order->id)->where('status', 'active')->count())->toBe(2);
 });
@@ -193,9 +316,9 @@ it('finds my tickets by order code + last 4 phone digits', function () {
 });
 
 it('serves buyer PDFs only through valid, unexpired signed URLs', function () {
-    fakeSsl();
-    $payment = startPayment($this, reserve($this, 1));
-    app(PaymentService::class)->handle($payment, ['val_id' => 'PDF1'], 'ipn');
+    fakeBkash();
+    [$payment] = startPayment($this, reserve($this, 1));
+    payWithBkash($this, $payment)->assertJsonPath('paid', true);
     $order = Order::query()->first();
     $url = URL::temporarySignedRoute('tickets.order-pdf', now()->addDays(7), ['order' => $order->id]);
     $this->get($url)->assertOk()->assertHeader('Content-Type', 'application/pdf');

@@ -458,7 +458,7 @@ Handler: `CheckoutController::reserve`
 - `buyer.name`: required, string, max:120
 - `buyer.phone`: required, string, max:20
 - `buyer.email`: nullable, email:rfc, max:191
-- `gateway`: required, in:bkash,sslcommerz
+- `gateway`: required, in:bkash
 - `accept_terms`: accepted
 - `locale`: nullable, in:bn,en
 - `turnstile_token`: nullable, string, max:2048
@@ -498,13 +498,26 @@ Handler: `CheckoutController::lookup`
 - `phone_last4`: required, digits:4
 - `turnstile_token`: nullable, string, max:2048
 
-### `GET|POST /api/v1/checkout/pay/sslcommerz/return/{result}`
-Middleware: `no-store`, `throttle:webhooks`
-Handler: `CheckoutController::sslcommerzReturn`
+### `GET /api/v1/checkout/pay/bkash/{payment}`
+Middleware: `no-store`, `signed`, `throttle:public-read`
+Handler: `CheckoutController::bkashPage`
+The bKash payment page (loads bKash checkout.js v1.2.0-beta, nonce CSP). `POST /orders/{code}/pay` returns this signed URL as `redirect_url`.
 
-### `GET /api/v1/checkout/pay/bkash/callback`
-Middleware: `no-store`, `throttle:webhooks`
-Handler: `CheckoutController::bkashCallback`
+### `POST /api/v1/checkout/pay/bkash/{payment}/create`
+Middleware: `no-store`, `signed`, `throttle:bkash-pay`
+Handler: `CheckoutController::bkashCreate`
+checkout.js `createRequest`. Amount and invoice number come from the order; the body is ignored. 409 `ORDER_NOT_PAYABLE` for an old attempt or an ended hold.
+
+### `POST /api/v1/checkout/pay/bkash/{payment}/execute`
+Middleware: `no-store`, `signed`, `throttle:bkash-pay`
+Handler: `CheckoutController::bkashExecute`
+- `paymentID`: required, string, regex `^[A-Za-z0-9]{8,64}$`, must equal the paymentID this payment created
+Returns `{paid, status, message, redirect_url}`. Idempotent.
+
+### `POST /api/v1/checkout/pay/bkash/{payment}/cancel`
+Middleware: `no-store`, `signed`, `throttle:bkash-pay`
+Handler: `CheckoutController::bkashCancel`
+Releases the held tickets of an unpaid order and redirects to the result page.
 
 ## dev
 
@@ -1115,9 +1128,4 @@ Handler: `CheckoutController::orderPdf`
 Middleware: `signed`, `no-store`
 Handler: `AccountController::eticket`
 
-## webhooks
-
-### `POST /api/v1/webhooks/sslcommerz/ipn`
-Middleware: `throttle:webhooks`
-Handler: `CheckoutController::sslcommerzIpn`
 

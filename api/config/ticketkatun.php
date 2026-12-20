@@ -53,20 +53,12 @@ return [
 
     'payments' => [
         'gateway_fee_bps' => [
-            'sslcommerz' => (int) env('SSLCZ_FEE_BPS', 250),
             'bkash' => (int) env('BKASH_FEE_BPS', 185),
         ],
-        'sslcommerz' => [
-            'sandbox' => (bool) env('SSLCZ_SANDBOX', true),
-            'store_id' => env('SSLCZ_STORE_ID'),
-            'store_password' => env('SSLCZ_STORE_PASSWORD'),
-            'base_url' => env('SSLCZ_SANDBOX', true) ? 'https://sandbox.sslcommerz.com' : 'https://securepay.sslcommerz.com',
-        ],
+        // bKash Checkout (the bKash popup, API v1.2.0-beta). Credentials normally come from
+        // Admin → Settings → Integrations; these .env values are only the fallback.
         'bkash' => [
             'sandbox' => (bool) env('BKASH_SANDBOX', true),
-            'base_url' => env('BKASH_BASE_URL', 'https://tokenized.sandbox.bka.sh/v1.2.0-beta'),
-            // Set only to pin a custom URL; otherwise the admin's sandbox switch picks it.
-            'base_url_override' => env('BKASH_BASE_URL'),
             'app_key' => env('BKASH_APP_KEY'),
             'app_secret' => env('BKASH_APP_SECRET'),
             'username' => env('BKASH_USERNAME'),

@@ -62,14 +62,14 @@ Route::prefix('v1')->group(function () {
         Route::get('orders/{code}/tickets', [Checkout::class, 'tickets'])->middleware('throttle:public-read');
         Route::get('orders/{code}/tickets/{ticket}/qr', [Checkout::class, 'ticketQr'])->middleware('throttle:public-read');
         Route::post('my-tickets/lookup', [Checkout::class, 'lookup'])->middleware('throttle:lookup');
-        Route::match(['get', 'post'], 'pay/sslcommerz/return/{result}', [Checkout::class, 'sslcommerzReturn'])->whereIn('result', ['success', 'fail', 'cancel'])->middleware('throttle:webhooks');
-        Route::get('pay/bkash/callback', [Checkout::class, 'bkashCallback'])->middleware('throttle:webhooks');
+        // bKash popup page + its calls. Signed per payment attempt (see PaymentService::start).
+        Route::get('pay/bkash/{payment}', [Checkout::class, 'bkashPage'])->name('checkout.bkash.page')->middleware(['signed', 'throttle:public-read']);
+        Route::post('pay/bkash/{payment}/create', [Checkout::class, 'bkashCreate'])->name('checkout.bkash.create')->middleware(['signed', 'throttle:bkash-pay']);
+        Route::post('pay/bkash/{payment}/execute', [Checkout::class, 'bkashExecute'])->name('checkout.bkash.execute')->middleware(['signed', 'throttle:bkash-pay']);
+        Route::post('pay/bkash/{payment}/cancel', [Checkout::class, 'bkashCancel'])->name('checkout.bkash.cancel')->middleware(['signed', 'throttle:bkash-pay']);
     });
     Route::get('tickets/order-pdf/{order}', [Checkout::class, 'orderPdf'])->name('tickets.order-pdf')->middleware(['signed', 'no-store']);
     Route::get('tickets/eticket/{ticket}', [Account::class, 'eticket'])->name('tickets.eticket')->middleware(['signed', 'no-store']);
-
-    // ---- Webhooks (no CSRF: not stateful; verified by hash + gateway API) ----------------
-    Route::post('webhooks/sslcommerz/ipn', [Checkout::class, 'sslcommerzIpn'])->middleware('throttle:webhooks');
 
     // ---- Local demo gateway ------------------------------------------------------------
     Route::get('dev/e2e-codes', [DevController::class, 'codes']);

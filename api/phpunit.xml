@@ -34,8 +34,6 @@
         <env name="PAYMENT_FAKE" value="false"/>
         <env name="TURNSTILE_ENABLED" value="false"/>
         <env name="SMS_DRIVER" value="log"/>
-        <env name="SSLCZ_STORE_ID" value="teststore"/>
-        <env name="SSLCZ_STORE_PASSWORD" value="teststore@ssl"/>
         <env name="BKASH_APP_KEY" value="appkey"/>
         <env name="BKASH_APP_SECRET" value="appsecret"/>
         <env name="BKASH_USERNAME" value="user"/>

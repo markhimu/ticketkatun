@@ -133,8 +133,8 @@ class DemoSeeder extends Seeder
         foreach ($events as [$slug, $tbn, $ten, $catSlug, $venueSlug, $days, $capacity, $isMain, $img, $salesOpenIn, $closeHoursBefore, $tiers]) {
             $v = $venue($venueSlug);
             $hasFree = collect($tiers)->contains(fn ($t) => $t[2] === 0);
-            $paySummaryEn = $hasFree ? 'Free online registration with instant QR tickets.' : 'Verified QR tickets, pay with bKash or card.';
-            $paySummaryBn = $hasFree ? 'বিনামূল্যে অনলাইন রেজিস্ট্রেশন ও তাৎক্ষণিক QR টিকিট।' : 'যাচাইযোগ্য QR টিকিট, বিকাশ বা কার্ডে পেমেন্ট।';
+            $paySummaryEn = $hasFree ? 'Free online registration with instant QR tickets.' : 'Verified QR tickets, pay with bKash.';
+            $paySummaryBn = $hasFree ? 'বিনামূল্যে অনলাইন রেজিস্ট্রেশন ও তাৎক্ষণিক QR টিকিট।' : 'যাচাইযোগ্য QR টিকিট, বিকাশে পেমেন্ট।';
 
             $event = Event::query()->withoutGlobalScopes()->firstOrNew(['slug' => $slug]);
             $event->forceFill([

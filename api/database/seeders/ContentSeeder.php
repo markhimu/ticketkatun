@@ -17,8 +17,8 @@ class ContentSeeder extends Seeder
                 '<p>TicketKatun বাংলাদেশের ইভেন্টের জন্য অনলাইন টিকিট প্ল্যাটফর্ম। প্রতিটি টিকিটে একটি স্বাক্ষরিত QR কোড থাকে, যা শুধু একবার প্রবেশে ব্যবহার করা যায়।</p>',
                 '<p>TicketKatun is an online ticketing platform for events in Bangladesh. Every ticket carries a cryptographically signed QR code that can be used for entry only once, so organizers and buyers are protected from fake and copied tickets.</p>'],
             'how-to-buy' => ['কীভাবে টিকিট কিনবেন', 'How to buy tickets',
-                '<h2>৩টি ধাপে টিকিট কিনুন</h2><ol><li>ইভেন্ট খুলে টিকিটের ধরন ও সংখ্যা বাছাই করুন।</li><li>নাম ও মোবাইল নম্বর দিন।</li><li>বিকাশ, নগদ, রকেট বা কার্ডে পেমেন্ট করুন।</li></ol><p>পেমেন্টের পরই SMS ও ই-মেইলে টিকিটের লিংক পাবেন।</p>',
-                '<h2>Buy tickets in 3 steps</h2><ol><li>Open the event and choose ticket type and quantity.</li><li>Enter your name and mobile number.</li><li>Pay with bKash, Nagad, Rocket or card.</li></ol><p>You receive your ticket link by SMS and e-mail right after payment.</p><h2>Can I buy without an account?</h2><p>Yes. An account is optional.</p>'],
+                '<h2>৩টি ধাপে টিকিট কিনুন</h2><ol><li>ইভেন্ট খুলে টিকিটের ধরন ও সংখ্যা বাছাই করুন।</li><li>নাম ও মোবাইল নম্বর দিন।</li><li>বিকাশে পেমেন্ট করুন।</li></ol><p>পেমেন্টের পরই SMS ও ই-মেইলে টিকিটের লিংক পাবেন।</p>',
+                '<h2>Buy tickets in 3 steps</h2><ol><li>Open the event and choose ticket type and quantity.</li><li>Enter your name and mobile number.</li><li>Pay with bKash.</li></ol><p>You receive your ticket link by SMS and e-mail right after payment.</p><h2>Can I buy without an account?</h2><p>Yes. An account is optional.</p>'],
             'refund-policy' => ['রিফান্ড নীতি', 'Refund policy',
                 '<p>ইভেন্ট বাতিল হলে পুরো টাকা ফেরত দেওয়া হয়। অন্যান্য ক্ষেত্রে আয়োজকের রিফান্ড নীতি প্রযোজ্য, যা প্রতিটি ইভেন্ট পেজে দেখানো থাকে।</p>',
                 '<h2>Event cancelled</h2><p>If an event is cancelled you get a full refund to the original payment method.</p><h2>Other cases</h2><p>The organizer\'s refund policy shown on each event page applies. Refunded tickets are voided immediately and cannot be used for entry.</p>'],
@@ -38,7 +38,7 @@ class ContentSeeder extends Seeder
         $faqs = [
             ['টিকিট কীভাবে পাব?', 'How do I get my ticket?', 'পেমেন্টের পর SMS ও ই-মেইলে লিংক পাবেন। "আমার টিকিট" পেজেও পাবেন।', 'After payment you get a link by SMS and e-mail. You can also open "My tickets" with your order code and the last 4 digits of your phone.'],
             ['টিকিটের স্ক্রিনশট দিয়ে কি ঢোকা যাবে?', 'Can I enter with a screenshot?', 'হ্যাঁ, তবে QR প্রথমবার ব্যবহারের পর বাতিল হয়ে যায়। কাউকে স্ক্রিনশট দেবেন না।', 'Yes, but the QR works only once. Whoever enters first uses it, so never share your ticket.'],
-            ['বিকাশে পেমেন্ট করা যাবে?', 'Can I pay with bKash?', 'হ্যাঁ। বিকাশ, নগদ, রকেট ও কার্ড সবই চলে।', 'Yes. bKash, Nagad, Rocket and cards are accepted.'],
+            ['বিকাশে পেমেন্ট করা যাবে?', 'Can I pay with bKash?', 'হ্যাঁ। অনলাইনে পেমেন্ট বিকাশে হয়।', 'Yes. Online payment is by bKash.'],
         ];
         foreach ($faqs as $i => [$qbn, $qen, $abn, $aen]) {
             Faq::query()->updateOrCreate(['question_en' => $qen], ['question_bn' => $qbn, 'answer_bn' => $abn, 'answer_en' => $aen, 'group' => 'general', 'sort' => $i]);

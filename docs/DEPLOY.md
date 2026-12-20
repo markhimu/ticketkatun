@@ -78,7 +78,7 @@ QUEUE_CONNECTION=database
 SESSION_DRIVER=array            # the API is token-only (no sessions)
 CORS_ALLOWED_ORIGINS=https://ticketkatun.com
 MAIL_FROM_ADDRESS=no-reply@ticketkatun.com
-# SMTP, SSLCommerz, bKash, BulkSMSBD and Google sign-in can be set here OR in
+# SMTP, bKash, BulkSMSBD and Google sign-in can be set here OR in
 # Admin → Site settings → Integrations (the admin values win; secrets are encrypted with APP_KEY).
 HASH_DRIVER=argon2id
 # Cloudflare IPv4/IPv6 ranges (https://www.cloudflare.com/ips/) + 127.0.0.1 for the Nuxt SSR calls
@@ -89,11 +89,7 @@ TICKET_SIGNING_SECRET=        # or TICKET_SIGNING_SECRET_FILE=/home/USER/keys/ti
 TICKET_PUBLIC_KEYS=           # "1:base64;2:base64" after rotation
 TK_PEPPER=                    # 32+ random bytes, base64. Permanent.
 
-SSLCZ_SANDBOX=false
-SSLCZ_STORE_ID=...
-SSLCZ_STORE_PASSWORD=...
 BKASH_SANDBOX=false
-BKASH_BASE_URL=https://tokenized.pay.bka.sh/v1.2.0-beta
 BKASH_APP_KEY=...
 BKASH_APP_SECRET=...
 BKASH_USERNAME=...

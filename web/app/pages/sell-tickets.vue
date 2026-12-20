@@ -8,14 +8,14 @@ const points = computed(() => locale.value === 'bn'
       ['একবারই প্রবেশ', 'প্রথম স্ক্যানের পর একই টিকিটের ফটোকপি বা স্ক্রিনশট "ইতিমধ্যে ব্যবহৃত" দেখায়।'],
       ['প্রিন্টেড টিকিট বিক্রেতা সক্রিয় করে', 'A4 এ টিকিট প্রিন্ট করুন। বিক্রেতা ফোনে স্ক্যান করে বিক্রির সময় সক্রিয় করে, তাই চুরি হওয়া টিকিট অকেজো।'],
       ['ফোনই গেট স্ক্যানার', 'আলাদা যন্ত্র লাগে না। গেট স্টাফ ফোনে স্ক্যান করে "অনুমোদন" চাপে। লাইভ ড্যাশবোর্ডে প্রবেশ দেখুন।'],
-      ['অনলাইন বিক্রি', 'বিকাশ, নগদ, রকেট ও কার্ড। সেটেলমেন্ট রিপোর্টসহ।'],
+      ['অনলাইন বিক্রি', 'ক্রেতা বিকাশে পেমেন্ট করেন। সেটেলমেন্ট রিপোর্টে প্রতিটি টাকার হিসাব।'],
     ]
   : [
       ['Signed QR on every ticket', 'Nobody can make a valid ticket without the server key. A fake QR shows "Invalid" at the gate.'],
       ['One entry per ticket', 'After the first scan, photocopies and screenshots of the same ticket show "Already used".'],
       ['Printed tickets activated by your sellers', 'Print on plain A4. Sellers scan each ticket with their phone at the moment of sale, so stolen or leaked tickets are useless.'],
       ['Your phone is the gate scanner', 'No special hardware. Gate staff scan with a phone and tap Approve. Watch entries live on your dashboard.'],
-      ['Online sales', 'bKash, Nagad, Rocket and cards, with settlement reports.'],
+      ['Online sales', 'Buyers pay with bKash. Settlement reports show every taka.'],
     ])
 </script>
 

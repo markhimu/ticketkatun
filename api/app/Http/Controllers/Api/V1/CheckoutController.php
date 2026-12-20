@@ -12,13 +12,12 @@ use App\Models\Customer;
 use App\Models\Event;
 use App\Models\Order;
 use App\Models\Payment;
-use App\Models\PaymentEvent;
 use App\Models\QueueTicket;
 use App\Models\Ticket;
 use App\Services\Payments\Amount;
 use App\Services\Payments\GatewayVerification;
 use App\Services\Payments\PaymentService;
-use App\Services\Payments\SslCommerzGateway;
+use App\Services\Payments\BkashGateway;
 use App\Services\QrRenderer;
 use App\Services\QuoteService;
 use App\Services\ReservationService;
@@ -156,7 +155,7 @@ class CheckoutController extends Controller
 
     public function pay(Request $request, string $code): JsonResponse
     {
-        $request->validate(['gateway' => ['required', 'in:bkash,sslcommerz']]);
+        $request->validate(['gateway' => ['required', 'in:bkash']]);
         // Only gateways switched on in Admin → Settings → Integrations.
         if (! in_array($request->input('gateway'), Integrations::enabledGateways(), true)) {
             throw new ApiException('GATEWAY_DISABLED', 'This payment method is not available.', 422);
@@ -260,64 +259,124 @@ class CheckoutController extends Controller
         ];
     }
 
-    // ---- Gateway callbacks -------------------------------------------------
+    // ---- Gateway result ------------------------------------------------------
 
-    private function resultRedirect(?Order $order, string $fallback = 'failed'): RedirectResponse
+    private function resultUrl(?Order $order, string $fallback = 'failed'): string
     {
         $base = config('ticketkatun.frontend_url');
         if (! $order) {
-            return redirect()->away($base.'/checkout/result?status='.$fallback);
+            return $base.'/checkout/result?status='.$fallback;
         }
         $locale = $order->locale === 'bn' ? '/bn' : '';
 
-        return redirect()->away($base.$locale.'/checkout/result?order='.$order->code.'&t='.OrderAccess::token($order));
+        return $base.$locale.'/checkout/result?order='.$order->code.'&t='.OrderAccess::token($order);
     }
 
-    /** SSLCommerz success/fail/cancel browser POST. Validated server-side before anything is issued. */
-    public function sslcommerzReturn(Request $request, string $result): RedirectResponse
+    private function resultRedirect(?Order $order, string $fallback = 'failed'): RedirectResponse
     {
-        $payment = Payment::query()->where('tran_id', (string) $request->input('tran_id'))->where('gateway', 'sslcommerz')->first();
-        if (! $payment) {
-            return $this->resultRedirect(null);
-        }
-        $input = $request->only(['val_id', 'tran_id', 'status', 'amount', 'currency']);
-        if ($result !== 'success') {
-            $input = ['tran_id' => $payment->tran_id, 'status' => $result];
-        }
-        $order = $this->payments->handle($payment, $input, 'return_'.$result);
-
-        return $this->resultRedirect($order);
+        return redirect()->away($this->resultUrl($order, $fallback));
     }
 
-    public function sslcommerzIpn(Request $request, SslCommerzGateway $gateway): JsonResponse
+    // ---- bKash Checkout (popup) ------------------------------------------------
+    // Every route below is a temporary signed URL made for one payment attempt
+    // (PaymentService::start), so only the buyer who started the payment has it.
+
+    private function bkashPayment(Payment $payment): Order
     {
-        $post = $request->post();
-        $hashOk = $gateway->ipnHashValid($post);
-        $payment = Payment::query()->where('tran_id', (string) ($post['tran_id'] ?? ''))->where('gateway', 'sslcommerz')->first();
-        if (! $hashOk || ! $payment) {
-            PaymentEvent::query()->firstOrCreate(
-                ['idempotency_key' => 'sslcommerz:ipn-rejected:'.hash('sha256', json_encode($post))],
-                ['gateway' => 'sslcommerz', 'event_type' => 'ipn_rejected', 'payload' => Amount::scrub($post), 'signature_valid' => $hashOk]
-            );
+        abort_unless($payment->gateway === 'bkash' && ! PaymentService::fakeEnabled(), 404);
 
-            return response()->json(['ok' => false], $payment ? 400 : 404);
-        }
-        // Hash is valid, but we still confirm with the Validation API inside handle().
-        $this->payments->handle($payment, $post, 'ipn', true);
-
-        return response()->json(['ok' => true]);
+        return Order::query()->withoutGlobalScopes()->with('event')->findOrFail($payment->order_id);
     }
 
-    public function bkashCallback(Request $request): RedirectResponse
+    /** The page that loads bKash's checkout.js and opens the bKash popup. */
+    public function bkashPage(Request $request, Payment $payment): Response|RedirectResponse
     {
-        $paymentId = (string) $request->query('paymentID', '');
-        $payment = $paymentId !== '' ? Payment::query()->where('gateway', 'bkash')->where('val_id', $paymentId)->first() : null;
-        if (! $payment) {
-            return $this->resultRedirect(null);
+        $order = $this->bkashPayment($payment);
+        if ($order->status !== OrderStatus::Pending || $payment->status === 'validated') {
+            return $this->resultRedirect($order);
         }
-        $order = $this->payments->handle($payment, ['paymentID' => $paymentId, 'status' => (string) $request->query('status')], 'bkash_callback');
 
-        return $this->resultRedirect($order);
+        $expires = now()->setTimestamp((int) $request->query('expires'));
+        $sign = fn (string $route) => URL::temporarySignedRoute($route, $expires, ['payment' => $payment->id]);
+        $nonce = Str::random(24);
+        $bn = $order->locale === 'bn';
+
+        $html = view('payments.bkash', [
+            'nonce' => $nonce,
+            'bn' => $bn,
+            'title' => $bn ? $order->event->title_bn : $order->event->title_en,
+            'code' => $order->code,
+            'amount' => Money::format((int) $payment->amount_paisa),
+            'sandbox' => BkashGateway::sandbox(),
+            'scriptUrl' => BkashGateway::scriptUrl(),
+            'cancelUrl' => $sign('checkout.bkash.cancel'),
+            'cfg' => [
+                'create' => $sign('checkout.bkash.create'),
+                'execute' => $sign('checkout.bkash.execute'),
+                'amount' => Amount::toTaka((int) $payment->amount_paisa),
+                'until' => $order->reserved_until?->toIso8601String(),
+                'bn' => $bn,
+            ],
+            'backUrl' => $this->resultUrl($order),
+        ])->render();
+
+        $bka = 'https://*.bka.sh';
+        $csp = implode('; ', [
+            "default-src 'none'",
+            "script-src 'nonce-{$nonce}' https://code.jquery.com {$bka}",
+            "style-src 'unsafe-inline' {$bka}",
+            "img-src 'self' data: {$bka} https://*.amazonaws.com",
+            "font-src data: {$bka}",
+            "frame-src {$bka}",
+            "connect-src 'self' {$bka}",
+            "form-action 'self'",
+            "base-uri 'none'",
+            "frame-ancestors 'none'",
+        ]);
+
+        return response($html, 200, [
+            'Content-Type' => 'text/html; charset=UTF-8',
+            'Content-Security-Policy' => $csp,
+            'Referrer-Policy' => 'no-referrer',
+            'Cache-Control' => 'no-store, private',
+        ]);
+    }
+
+    /** checkout.js "createRequest": amount and invoice number come from the order, never the browser. */
+    public function bkashCreate(Payment $payment): JsonResponse
+    {
+        $this->bkashPayment($payment);
+
+        return response()->json($this->payments->bkashCreate($payment));
+    }
+
+    /** checkout.js "executeRequestOnAuthorization": execute + query, then issue (idempotent). */
+    public function bkashExecute(Request $request, Payment $payment): JsonResponse
+    {
+        $this->bkashPayment($payment);
+        $data = $request->validate(['paymentID' => ['required', 'string', 'regex:/^[A-Za-z0-9]{8,64}$/']]);
+
+        $order = $this->payments->handle($payment->fresh(), ['paymentID' => $data['paymentID']], 'bkash_execute');
+        $paid = $order->status === OrderStatus::Paid;
+        $failure = $paid ? null : (string) (($payment->fresh()->raw_response['failure'] ?? null) ?: '');
+
+        return response()->json([
+            'paid' => $paid,
+            'status' => $order->status->value,
+            'message' => $paid ? null : ($failure !== '' && ! str_starts_with($failure, 'status_') && $failure !== 'payment_id_mismatch' ? $failure : null),
+            'redirect_url' => $this->resultUrl($order),
+        ]);
+    }
+
+    /** "Cancel and go back": releases the held tickets when the order is still unpaid. */
+    public function bkashCancel(Payment $payment): RedirectResponse
+    {
+        $order = $this->bkashPayment($payment);
+        if ($order->status === OrderStatus::Pending) {
+            $this->reservations->cancel($order);
+        }
+
+        return $this->resultRedirect($order->refresh());
     }
 
     // ---- Local demo gateway (never in production) --------------------------

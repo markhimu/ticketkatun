@@ -24,7 +24,7 @@ use RuntimeException;
  *  - catalog (categories, cities, venues), pages, FAQs
  *  - one super admin: LAUNCH_ADMIN_EMAIL / LAUNCH_ADMIN_PASSWORD (2FA is set up on first login)
  *  - a demo organizer with 2-3 demo events per category; each event says it is a demo; some are free
- *  - payments: bKash on (sandbox until live keys are entered), SSLCommerz off; one-time-code logins off
+ *  - payments: bKash only, switched on in sandbox mode (shown to buyers once its keys are entered); one-time-code logins off
  *    until SMS / e-mail are configured in Admin → Settings → Integrations
  */
 class LaunchSeeder extends Seeder
@@ -48,7 +48,6 @@ class LaunchSeeder extends Seeder
 
         Integrations::save([
             'bkash_enabled' => true, 'bkash_sandbox' => true,
-            'sslcz_enabled' => false,
             'email_otp_enabled' => false, 'sms_otp_enabled' => false,
             'mail_enabled' => false,
         ]);

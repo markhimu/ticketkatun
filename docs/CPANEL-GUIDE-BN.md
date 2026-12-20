@@ -111,7 +111,8 @@ cPanel → **Cron Jobs** → **Common Settings: Once Per Minute** → Command:
    - live credential হলে **Sandbox mode-এর টিক তুলে দিন**। bKash-এর test credential হলে টিক রাখুন।
    - **Accept bKash** টিক → **Save**।
 2. credential না বসানো পর্যন্ত checkout-এ bKash দেখাবে না (ফ্রি টিকিট তখনও কাজ করবে)।
-3. bKash যদি callback URL চায়: `https://api.ticketkatun.com/api/v1/checkout/pay/bkash/callback`
+3. এটি bKash **Checkout (popup)** পদ্ধতি (API v1.2.0-beta), নমুনা প্রজেক্টের মতোই। কোনো callback URL লাগে না। live চালুর সময় bKash-কে ওয়েবসাইট/পেমেন্ট পেজের ডোমেইন হিসেবে `api.ticketkatun.com` জানাতে হতে পারে।
+4. পরীক্ষার জন্য Sandbox mode চালু রেখে bKash-এর sandbox credential দিন। পরীক্ষা শেষে, **আসল বিক্রির আগে অবশ্যই** live credential বসিয়ে Sandbox mode বন্ধ করুন (sandbox-এ আসল টাকা কাটে না, অথচ টিকিট ইস্যু হয়)।
 
 ## ধাপ ১০ — অন্য সেটিং (সব admin panel থেকে, পরে যেকোনো সময়)
 

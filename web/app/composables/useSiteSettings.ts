@@ -14,7 +14,7 @@ export interface SiteSettings {
   trade_license: string | null
   refund_guarantee_bn: string
   refund_guarantee_en: string
-  gateways: Array<'bkash' | 'sslcommerz'>
+  gateways: Array<'bkash'>
   auth: { google_client_id: string | null; email_otp: boolean; sms_otp: boolean }
 }
 
@@ -26,7 +26,7 @@ export async function useSiteSettings() {
   return computed<SiteSettings>(() => data.value?.data || {
     brand_name: 'TicketKatun', logo: null, contact_phone: null, contact_whatsapp: null, contact_email: null, contact_address: null,
     contact_hours: null, facebook_url: null, instagram_url: null, linkedin_url: null, x_url: null, youtube_url: null, trade_license: null,
-    refund_guarantee_bn: '', refund_guarantee_en: '', gateways: ['bkash', 'sslcommerz'], auth: { google_client_id: null, email_otp: true, sms_otp: true },
+    refund_guarantee_bn: '', refund_guarantee_en: '', gateways: ['bkash'], auth: { google_client_id: null, email_otp: true, sms_otp: true },
   })
 }
 

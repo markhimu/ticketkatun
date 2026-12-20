@@ -47,7 +47,7 @@ const fields = ref<Field[]>([])
 const values = reactive<Record<string, any>>({})
 const secrets = reactive<Record<string, string>>({})
 const paymentFake = ref(false)
-const groups = ['mail', 'sslcommerz', 'bkash', 'sms', 'auth'] as const
+const groups = ['mail', 'bkash', 'sms', 'auth'] as const
 async function loadIntegrations() {
   if (!isSuper.value) return
   try {

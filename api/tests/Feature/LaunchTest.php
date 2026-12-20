@@ -26,7 +26,7 @@ it('seeds a live install without demo logins: one super admin, demo events in ev
     });
     expect(TicketType::query()->where('price_paisa', 0)->exists())->toBeTrue()
         ->and(Integrations::all()['bkash_enabled'])->toBeTrue()
-        ->and(Integrations::all()['sslcz_enabled'])->toBeFalse();
+        ->and(Integrations::all())->not->toHaveKey('sslcz_enabled');
 });
 
 it('refuses to seed a live install without an admin password', function () {
@@ -36,7 +36,7 @@ it('refuses to seed a live install without an admin password', function () {
 
 it('offers a payment gateway only when it is switched on and has credentials', function () {
     config(['app.payment_fake' => false, 'ticketkatun.payments.bkash' => ['app_key' => '', 'app_secret' => '', 'username' => '', 'password' => '']]);
-    Integrations::save(['bkash_enabled' => true, 'sslcz_enabled' => false]);
+    Integrations::save(['bkash_enabled' => true]);
     expect(Integrations::enabledGateways())->toBe([]);
     config(['ticketkatun.payments.bkash' => ['app_key' => 'k', 'app_secret' => 's', 'username' => 'u', 'password' => 'p']]);
     expect(Integrations::enabledGateways())->toBe(['bkash']);

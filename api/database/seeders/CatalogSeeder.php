@@ -27,8 +27,8 @@ class CatalogSeeder extends Seeder
         foreach ($categories as $i => [$slug, $bn, $en, $icon]) {
             Category::query()->updateOrCreate(['slug' => $slug], [
                 'name_bn' => $bn, 'name_en' => $en, 'icon' => $icon, 'sort' => $i, 'is_active' => true,
-                'intro_en' => "Buy {$en} tickets in Bangladesh on TicketKatun. Every ticket has a signed QR code that can be checked online and enters only once. Pay with bKash, Nagad or card.",
-                'intro_bn' => "TicketKatun তে বাংলাদেশের {$bn} টিকিট কিনুন। প্রতিটি টিকিটে যাচাইযোগ্য QR কোড, একবারই প্রবেশ। বিকাশ, নগদ বা কার্ডে পেমেন্ট।",
+                'intro_en' => "Buy {$en} tickets in Bangladesh on TicketKatun. Every ticket has a signed QR code that can be checked online and enters only once. Pay with bKash.",
+                'intro_bn' => "TicketKatun তে বাংলাদেশের {$bn} টিকিট কিনুন। প্রতিটি টিকিটে যাচাইযোগ্য QR কোড, একবারই প্রবেশ। বিকাশে পেমেন্ট।",
                 'faq' => [
                     ['q_en' => "How do I buy {$en} tickets with bKash?", 'a_en' => 'Open the event, choose your tickets, enter your name and phone, then pay with bKash. Your tickets arrive by SMS and e-mail right away.',
                         'q_bn' => "বিকাশ দিয়ে কীভাবে {$bn} টিকিট কিনব?", 'a_bn' => 'ইভেন্ট খুলে টিকিট বাছাই করুন, নাম ও ফোন নম্বর দিন, তারপর বিকাশে পেমেন্ট করুন। সাথে সাথে SMS ও ই-মেইলে টিকিট পাবেন।'],
@@ -47,8 +47,8 @@ class CatalogSeeder extends Seeder
         foreach ($cities as $i => [$slug, $bn, $en]) {
             City::query()->updateOrCreate(['slug' => $slug], [
                 'name_bn' => $bn, 'name_en' => $en, 'sort' => $i,
-                'intro_en' => "Upcoming concerts, sports, festivals and more in {$en}. Buy verified tickets online with bKash or card.",
-                'intro_bn' => "{$bn} এ আসন্ন কনসার্ট, খেলা, উৎসব ও আরও অনেক কিছু। বিকাশ বা কার্ডে যাচাইযোগ্য টিকিট কিনুন।",
+                'intro_en' => "Upcoming concerts, sports, festivals and more in {$en}. Buy verified tickets online with bKash.",
+                'intro_bn' => "{$bn} এ আসন্ন কনসার্ট, খেলা, উৎসব ও আরও অনেক কিছু। বিকাশে যাচাইযোগ্য টিকিট কিনুন।",
             ]);
         }
 

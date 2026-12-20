@@ -99,6 +99,11 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('auth', fn (Request $r) => Limit::perMinute(20)->by('auth:'.$r->ip())->response($json()));
         RateLimiter::for('account', fn (Request $r) => Limit::perMinute(240)->by('acct:'.($r->user()?->getAuthIdentifier() ?? $r->ip()))->response($json()));
         RateLimiter::for('webhooks', fn (Request $r) => Limit::perMinute(300)->by('wh:'.$r->ip()));
+        RateLimiter::for('bkash-pay', fn (Request $r) => [
+            // Throttling runs before route-model binding, so "payment" may still be the raw id.
+            Limit::perMinute(20)->by('bk-p:'.(is_object($r->route('payment')) ? $r->route('payment')->getKey() : (string) $r->route('payment')))->response($json()),
+            Limit::perMinute(60)->by('bk-ip:'.$r->ip())->response($json()),
+        ]);
 
         $deviceKey = fn (Request $r) => (string) ($r->user()?->currentAccessToken()->device_id ?? $r->ip());
         $logRateLimited = function (Request $r, string $kind) {

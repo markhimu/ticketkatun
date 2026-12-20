@@ -35,7 +35,7 @@ Each kind of account has its own table and its own login page:
 | Sales people | `/sales` | `01710000001`, `01710000002` (serial ranges), `01710000003` |
 | Gate staff | `/gate` | `01720000001` (Gate 1), `01720000002` (Gate 2 VIP), `01720000003` (any gate) |
 
-With `PAYMENT_FAKE=true` checkout opens a demo payment page instead of bKash/SSLCommerz.
+With `PAYMENT_FAKE=true` checkout opens a demo payment page instead of bKash.
 
 ## Tests
 

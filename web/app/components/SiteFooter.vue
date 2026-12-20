@@ -43,7 +43,7 @@ const wa = computed(() => whatsappLink(s.value.contact_whatsapp))
       <div class="container-page flex flex-col gap-4 py-6 text-sm text-white/60 md:flex-row md:items-center md:justify-between">
         <div class="flex flex-wrap items-center gap-2">
           <span class="mr-1">{{ t('footer.we_accept') }}</span>
-          <span v-for="p in ['bKash', 'Nagad', 'Rocket', 'Visa', 'Mastercard', 'AmEx']" :key="p" class="rounded-md bg-white px-2 py-0.5 text-xs font-bold text-night">{{ p }}</span>
+          <span class="rounded-md bg-white px-2 py-0.5 text-xs font-bold text-night">bKash</span>
         </div>
         <p>© {{ new Date().getFullYear() }} {{ s.brand_name }} (ticketkatun.com)<span v-if="s.trade_license" class="block sm:ml-4 sm:inline">{{ t('footer.trade_license') }} {{ s.trade_license }}</span></p>
       </div>

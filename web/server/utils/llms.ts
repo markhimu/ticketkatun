@@ -7,7 +7,7 @@ export async function llmsText(full: boolean): Promise<string> {
     '> TicketKatun.com is an online ticketing platform for events in Bangladesh (concerts, sports, marathons, conferences, festivals and more). Every ticket carries a cryptographically signed QR code and a serial number; a ticket can be used for entry only once.',
     '',
     '## How to buy',
-    `- Open an event on ${site}/events, choose ticket type and quantity, enter name and mobile number, pay with bKash, Nagad, Rocket or card.`,
+    `- Open an event on ${site}/events, choose ticket type and quantity, enter name and mobile number, pay with bKash.`,
     '- Tickets arrive by SMS and e-mail. Find them later at ' + site + '/my-tickets with the order code and the last 4 digits of the phone.',
     '- No account is needed.',
     '',

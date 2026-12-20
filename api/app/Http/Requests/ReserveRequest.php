@@ -24,7 +24,7 @@ class ReserveRequest extends FormRequest
             'buyer.phone' => ['required', 'string', 'max:20'],
             'buyer.email' => ['nullable', 'email:rfc', 'max:191'],
             // Not needed when the order is free (total ৳0); checked again in CheckoutController.
-            'gateway' => ['nullable', 'in:bkash,sslcommerz'],
+            'gateway' => ['nullable', 'in:bkash'],
             'accept_terms' => ['accepted'],
             'locale' => ['nullable', 'in:bn,en'],
             'turnstile_token' => ['nullable', 'string', 'max:2048'],

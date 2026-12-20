@@ -32,3 +32,6 @@ TicketKatun_Logo_Pack.zip
 !.env.example
 !.env.*.example
 .dev.vars
+
+# client-supplied bKash sample from another project (reference only)
+bkash/

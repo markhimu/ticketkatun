@@ -47,7 +47,6 @@ final class PaymentService
         }
 
         return match ($name) {
-            'sslcommerz' => app(SslCommerzGateway::class),
             'bkash' => app(BkashGateway::class),
             default => throw new ApiException('UNKNOWN_GATEWAY', 'Unknown payment method.', 422),
         };
@@ -73,9 +72,7 @@ final class PaymentService
             ]);
         });
 
-        $api = rtrim(config('app.url'), '/').'/api/v1';
-
-        $required = ['bkash' => ['app_key', 'app_secret', 'username', 'password'], 'sslcommerz' => ['store_id', 'store_password']][$gatewayName] ?? [];
+        $required = ['bkash' => ['app_key', 'app_secret', 'username', 'password']][$gatewayName] ?? [];
         foreach ($required as $key) {
             if (! config('app.payment_fake') && (string) config("ticketkatun.payments.{$gatewayName}.{$key}") === '') {
                 // The admin switched the gateway on before entering its credentials.
@@ -86,15 +83,39 @@ final class PaymentService
 
         try {
             return $this->gateway($gatewayName)->initiate($order, $redirect, [
-                'success' => $api.'/checkout/pay/sslcommerz/return/success',
-                'fail' => $api.'/checkout/pay/sslcommerz/return/fail',
-                'cancel' => $api.'/checkout/pay/sslcommerz/return/cancel',
-                'ipn' => $api.'/webhooks/sslcommerz/ipn',
-                'bkash' => $api.'/checkout/pay/bkash/callback',
+                // Our own payment page (it opens the bKash popup). Valid a little past the hold.
+                'bkash_page' => BkashGateway::pageUrl($redirect, $order->reserved_until->copy()->addMinutes(5)),
             ]);
         } catch (ConnectionException $e) {
             Log::error('Payment gateway unreachable', ['gateway' => $gatewayName, 'error' => $e->getMessage()]);
             throw new ApiException('GATEWAY_UNAVAILABLE', 'The payment service is not responding. Please try again in a minute.', 503);
+        }
+    }
+
+    /**
+     * bKash "Create Payment" for the payment page. Only the newest attempt of a still-payable
+     * order may create, and the amount is always the order total stored on the server.
+     */
+    public function bkashCreate(Payment $payment): array
+    {
+        $order = DB::transaction(function () use ($payment) {
+            $order = Order::query()->withoutGlobalScopes()->whereKey($payment->order_id)->lockForUpdate()->firstOrFail();
+            $current = $payment->gateway === 'bkash'
+                && $payment->status !== 'validated' && $payment->status !== 'refunded'
+                && $payment->tran_id === $order->code.'-'.$order->payment_attempt
+                && (int) $payment->amount_paisa === (int) $order->total_paisa;
+            if (! $current || $order->status !== OrderStatus::Pending || $order->reserved_until === null || $order->reserved_until->isPast()) {
+                throw new ApiException('ORDER_NOT_PAYABLE', 'This order can no longer be paid. Please start again.', 409);
+            }
+
+            return $order;
+        });
+
+        try {
+            return app(BkashGateway::class)->create($order, $payment);
+        } catch (ConnectionException $e) {
+            Log::error('bKash unreachable', ['error' => $e->getMessage()]);
+            throw new ApiException('GATEWAY_UNAVAILABLE', 'bKash is not responding. Please try again in a minute.', 503);
         }
     }
 
@@ -126,8 +147,12 @@ final class PaymentService
         $order = Order::query()->withoutGlobalScopes()->findOrFail($payment->order_id);
 
         if (! $v->paid) {
+            // Free the idempotency key: a later re-check of the same reference (e.g. bKash was slow to
+            // confirm) must be able to run. Issuing itself is locked and idempotent.
+            $event->forceFill(['idempotency_key' => mb_substr($key, 0, 160).':failed:'.$event->id])->save();
             $payment->forceFill(['status' => 'failed', 'raw_response' => array_merge($payment->raw_response ?? [], ['verify' => $v->raw, 'failure' => $v->failure])])->save();
-            if ($order->status === OrderStatus::Pending && in_array($source, ['return_fail', 'return_cancel', 'bkash_callback'], true)) {
+            // A failed bKash attempt keeps the hold, so the buyer can try again until it ends.
+            if ($order->status === OrderStatus::Pending && $source === 'return_fail') {
                 $this->reservations->cancel($order);
             }
 
